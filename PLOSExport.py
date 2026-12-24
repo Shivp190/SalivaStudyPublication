@@ -1,23 +1,29 @@
-"""Re-export the three manuscript figures as PLOS ONE-ready TIFFs.
+"""Export the three manuscript figures as journal-ready TIFFs.
 
-PLOS ONE: TIFF or EPS, 300-600 ppi, <= 10 MB each, named to match the
-caption number (Fig1.tif, Fig2.tif, ...). No titles inside the image;
-captions live in the manuscript.
+PLOS ONE format: TIFF or EPS, 300-600 ppi, <= 10 MB each, named to match the
+caption number (Fig1.tif, Fig2.tif, ...). No titles inside the image; captions
+live in the manuscript.
 
-Run this on the FINAL analytic dataset (n = 111). The current heat map PNG
-does not match Table 3, so it must be regenerated from the same data the
-tables came from.
+All three figures are drawn from one file in one run, so they always share the
+same rows as each other. The script stops if the row count is not the one
+expected, and prints the correlation matrix to compare with the tables.
 
-Edit DATA_PATH and the column names below, then:
-    python export_plos_figures.py
+    python PLOSExport.py --csv FullDataset.csv
+    python PLOSExport.py --csv sample_data/synthetic.csv
 """
+import argparse
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from PIL import Image
 
-DATA_PATH = "FullDataset.csv"
-COLS = {                                  # exact headers in ShivDataSet.csv
+parser = argparse.ArgumentParser(description="Export manuscript figures as TIFFs.")
+parser.add_argument("--csv", default="FullDataset.csv", help="Path to CSV file")
+parser.add_argument("--expected-n", type=int, default=111, help="Rows the analysis should have")
+args = parser.parse_args()
+
+COLS = {  # expected column headers
     "pH": "pH",
     "SWLS": "SWLS Score",
     "PSS-10": "PSS-10 Score",
@@ -26,9 +32,9 @@ COLS = {                                  # exact headers in ShivDataSet.csv
 DPI = 400
 BAR = "#5ED7E8"
 
-plt.rcParams.update({"font.family": "Arial", "font.size": 10})
+plt.rcParams.update({"font.family": ["Arial", "DejaVu Sans"], "font.size": 10})
 
-raw = pd.read_csv(DATA_PATH)
+raw = pd.read_csv(args.csv)
 
 # Match columns loosely: case, spaces, dashes and underscores don't matter,
 # and common long names ("Life Satisfaction", "Perceived Stress", ...) work too.
@@ -56,7 +62,8 @@ for label, keys in KEYWORDS.items():
 print("Using columns:", mapping)
 
 df = raw.rename(columns=mapping)[list(KEYWORDS)].dropna()
-assert len(df) == 111, f"Expected 111 rows, got {len(df)}"
+if len(df) != args.expected_n:
+    raise SystemExit(f"Expected {args.expected_n} complete rows, got {len(df)}")
 
 
 def save_tiff(fig, name):
@@ -109,7 +116,7 @@ for i in range(4):
 fig.colorbar(im, ax=ax, label="Pearson r")
 save_tiff(fig, "Fig3")
 
-# Sensitivity check for Problems #8: primary r without the lowest pH value
+# Sensitivity check: does the main correlation depend on the single lowest pH value?
 low = df["pH"].idxmin()
 r_all = df["pH"].corr(df["SWLS"])
 r_drop = df.drop(index=low)["pH"].corr(df["SWLS"])

@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+.pytest_cache/
+
+# Participant data and generated figures never go in the repo
+*.csv
+!sample_data/synthetic.csv
+*.tif
+*.png
+!docs/*.png
